@@ -1,32 +1,97 @@
-# React + TypeScript + Vite
+# 萊廷照明「燈光點位規劃工具」
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+網頁點位編輯器：上傳平面圖當底圖、標燈點、指定燈型，一鍵編譯出 PPT 規格簡報＋Excel 報價單＋分區 PNG。
+**圓點層（結構化資料）是唯一真相源，三處數量由同一個彙總函式保證一致。**
 
-Currently, two official plugins are available:
+規格：《燈光點位規劃工具-MVP設計.md》v2.0（與本資料夾同層）。假設與偏離清單見《交付說明.md》。
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## 啟動
 
-## React Compiler
+```bash
+cd lighting-planner
+npm install
+npm run dev        # http://localhost:5173
+npm run test       # vitest（52 tests，含三處一致不變量）
+npm run build      # 產 dist/
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+僅支援桌面瀏覽器（Chrome/Edge 優先）。行動裝置會顯示提示頁。
 
-## Expanding the Oxlint configuration
+## 標準工作流
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
+1. **上傳底圖**：TopBar「＋上傳底圖」，收圖片與 PDF（PDF 會出選頁縮圖）。上傳時選「CAD 圖／手機翻拍」——翻拍圖的坪數/實長自動掛 `[估]`
+2. **校準**（線燈/坪數需要）：TopBar「校準」→ 放大鏡輔助點比例線兩端 → 輸入實長 cm。已校準樓層可再畫「驗證線」，偏差 >5% 會警告比例不可靠。**重新校準不影響任何點位**
+3. **畫分區**：畫布上方「繪製分區」，click 加頂點、Enter/雙擊結束；右欄改代號/名稱/天花深度/排除區
+4. **標點**：左欄選燈款連續放置（Esc 退出）；線狀款自動進入折線繪製。拖曳自動歸區、自動編號（A-01…）
+5. **專案資訊**：TopBar 專案名 → 填姓名/承辦人/基本需求/方案建議（封面與報價單資料源）
+6. **報價附加項**：遙控器、優惠負扣（數量可負）、追加客製
+7. **一鍵匯出報表**：檢核（🔴 阻擋／🟡 確認）→ 勾 XLSX/PPTX/分區 PNG → 匯出。**專案 .json 會自動一併下載**；第 2 版起自動彈出變更摘要
+8. **AI 草稿**：TopBar「匯入AI草稿」貼 JSON → 匯入後自動全選草稿點（拖曳/方向鍵可整批平移）→ 右欄「批次轉正式」
+
+### 快捷鍵
+
+| 鍵 | 功能 |
+|---|---|
+| 滾輪 / 觸控板 pinch | 縮放至游標 |
+| Space+拖曳 / 中鍵 / 右鍵拖曳 | 平移 |
+| Shift+click / 空白處框選 | 多選 |
+| Delete / Backspace | 刪除選取（繪製中＝退頂點） |
+| Cmd/Ctrl+Z、Shift+Cmd/Ctrl+Z | 復原／重做 |
+| 方向鍵（+Shift） | 微調 1px（10px） |
+| Enter / 雙擊 | 結束折線/分區繪製 |
+| Esc | 取消繪製 → 清空選取 → 回選取工具 |
+| Alt+click | 循環選取重疊元素 |
+| Shift（繪製中） | 鎖 0/45/90° |
+
+## 資料安全（重要）
+
+- 自動存檔進 localStorage（三槽輪替）＋底圖進 IndexedDB，關瀏覽器重開會還原
+- **`.json` 專案檔才是真正的存檔**（內嵌底圖、可跨瀏覽器還原）。每次匯出報表會自動下載；TopBar 顯示「上次下載專案檔」，超過 30 分鐘會變色提醒
+- 存檔失敗（空間不足等）會大聲彈錯並自動下載備份 .json，不會靜默失敗
+- 一次只編一案（單一工作槽）；多案請以 .json 檔歸檔到「散客-姓名」資料夾
+
+## 人工步驟（工具刻意不做）
+
+1. **PPT → PDF**：用 PowerPoint 開啟後人工「另存 PDF」再寄客戶
+2. **行銷固定頁**（智能系列推薦頁 / QR code / 頁尾標語）：人工在 PowerPoint 補
+3. **Excel 歷史版本**：每版產新檔（檔名帶日期），不在舊檔內加 sheet——瀏覽器無法改舊檔
+4. **燈帶兩層工作底稿**（變壓器配置/裁切焊接計次）：工具只出各段實長＋整包進位，其餘人工
+5. **單價**：工具不帶價；在燈具庫或專案內選填，填了同時進 PPT 與 Excel
+
+## AI 草稿 JSON 格式
 
 ```json
 {
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
+  "planName": "2F",
+  "zones": [{ "code": "A", "name": "玄關+客廳" }],
+  "points": [{
+    "zoneCode": "A",
+    "desc": "沙發左前角上方，離牆45cm",
+    "xPct": 23.0,
+    "yPct": 31.0,
+    "suggestedFixture": "輕智能 95mm/18w 防眩弧面",
+    "confidence": "高",
+    "reason": "四角主光源"
+  }]
 }
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+- `xPct/yPct`＝相對該樓層底圖完整尺寸的百分比（左上為原點）
+- `confidence` 只收 `高|中|低`
+- `zoneCode` 對不上現有分區 → 進未分區桶（不自動建區）；`suggestedFixture` 比對不到 → 掛「未指定型號」（匯出檢核會擋）
+
+## 部署（目前未部署，本機使用）
+
+要上線時：
+
+```bash
+npm run build
+npx vercel deploy --prod   # 或接 GitHub repo 走 Vercel 自動部署
+```
+
+**部署紀律**：日常使用一律走正式網址。Vercel preview 網址的 localStorage 是隔離的——在 preview 存的資料回正式網址看不到。
+
+## 已知驗證缺口
+
+- 匯出鏈（PNG/PPT/Excel）已在 Chromium 驗證；**Safari 請人工驗一次**（規格 §10-F）：上傳→標點→一鍵匯出，確認三檔案都正常產出
+- PPT 於 Windows PowerPoint 的字體呈現（微軟正黑體）建議抽驗一次
