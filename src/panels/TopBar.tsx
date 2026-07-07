@@ -1,5 +1,5 @@
 // 頂欄 — 設計書 §5 第一列：專案名／樓層分頁／上傳底圖／專案 JSON 匯入匯出／
-// 匯出全圖 PNG／上次下載專案檔提示／新建專案。校準／匯入AI草稿／一鍵匯出報表為後續階段佔位。
+// 匯出全圖 PNG／上次下載專案檔提示／新建專案／匯入AI草稿（AiImportDialog，§7）。校準／一鍵匯出報表為後續階段佔位。
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { useProjectStore } from '../store/projectStore'
@@ -13,6 +13,7 @@ import type { PdfPagePickResult } from './PdfPagePicker'
 import { MetaForm } from './MetaForm'
 import { ExportDialog } from './ExportDialog'
 import { ExtraItemsEditor } from './ExtraItemsEditor'
+import { AiImportDialog } from './AiImportDialog'
 import type { FloorPlan } from '../domain/types'
 
 const LAST_DOWNLOAD_WARN_MINUTES = 30
@@ -47,6 +48,7 @@ export function TopBar() {
   const [metaOpen, setMetaOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
   const [extraItemsOpen, setExtraItemsOpen] = useState(false)
+  const [aiImportOpen, setAiImportOpen] = useState(false)
   const [hoveredPlanId, setHoveredPlanId] = useState<string | null>(null)
   const [pdfFile, setPdfFile] = useState<File | null>(null)
   const [pendingPlan, setPendingPlan] = useState<PendingPlan | null>(null)
@@ -234,7 +236,7 @@ export function TopBar() {
       <button type="button" className="btn btn-sm" disabled={!currentPlan} onClick={() => setTool('calibrate')}>
         校準
       </button>
-      <button type="button" className="btn btn-sm" disabled title="後續階段開放">
+      <button type="button" className="btn btn-sm" onClick={() => setAiImportOpen(true)}>
         匯入AI草稿
       </button>
 
@@ -278,6 +280,7 @@ export function TopBar() {
       <MetaForm open={metaOpen} onClose={() => setMetaOpen(false)} />
       <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)} />
       <ExtraItemsEditor open={extraItemsOpen} onClose={() => setExtraItemsOpen(false)} />
+      <AiImportDialog open={aiImportOpen} onClose={() => setAiImportOpen(false)} />
 
       {pdfFile && <PdfPagePicker file={pdfFile} onPick={handlePdfPick} onClose={() => setPdfFile(null)} />}
 

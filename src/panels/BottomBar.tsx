@@ -1,4 +1,5 @@
 // 下欄：當前樓層分區卡片列 + 未分區桶 + 全案總覽。
+import { zoneLumen, projectTotals } from '../domain/lumen'
 import { useProjectStore } from '../store/projectStore'
 import { useUiStore } from '../store/uiStore'
 
@@ -9,6 +10,7 @@ export function BottomBar() {
   const zonesOnPlan = project.zones.filter((z) => z.planId === currentPlanId)
   const unzonedCount = project.points.filter((p) => p.planId === currentPlanId && p.zoneId === null).length
   const totalPoints = project.points.length
+  const totals = projectTotals(project)
 
   return (
     <div className="bottom-bar">
@@ -22,6 +24,7 @@ export function BottomBar() {
                 {zone.excluded && <span className="badge badge-warn" style={{ marginLeft: 6 }}>排除</span>}
               </div>
               <div className="zone-card__count">燈數：{count}</div>
+              <div className="zone-card__count">Σ流明：{zoneLumen(zone, project).toFixed(0)} lm</div>
             </div>
           )
         })}
@@ -39,15 +42,19 @@ export function BottomBar() {
         </div>
         <div className="summary-item">
           <span className="summary-label">總坪數</span>
-          <span className="summary-value summary-placeholder">—</span>
+          <span className="summary-value">
+            {totals.totalPing == null ? '未校準' : `${totals.totalPing.toFixed(1)} 坪`}
+          </span>
         </div>
         <div className="summary-item">
           <span className="summary-label">總功率</span>
-          <span className="summary-value summary-placeholder">—</span>
+          <span className="summary-value">{totals.totalWatt.toFixed(0)} W</span>
         </div>
         <div className="summary-item">
-          <span className="summary-label">總流明</span>
-          <span className="summary-value summary-placeholder">—</span>
+          <span className="summary-label">
+            總流明 <span style={{ fontWeight: 400 }}>（參考值）</span>
+          </span>
+          <span className="summary-value">{totals.totalLumen.toFixed(0)} lm</span>
         </div>
       </div>
     </div>

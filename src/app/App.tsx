@@ -5,6 +5,8 @@ import { TopBar } from '../panels/TopBar'
 import { FixturePalette } from '../panels/FixturePalette'
 import { CanvasStage } from '../canvas/CanvasStage'
 import { PropertyPanel } from '../panels/PropertyPanel'
+import { ZoneStatsPanel } from '../panels/ZoneStatsPanel'
+import { CircuitPanel } from '../panels/CircuitPanel'
 import { BottomBar } from '../panels/BottomBar'
 import { useUiStore } from '../store/uiStore'
 import { initPersistence } from '../store/persistence'
@@ -49,7 +51,12 @@ export default function App() {
       <TopBar />
       <FixturePalette />
       <CanvasStage />
-      <PropertyPanel />
+      {/* 右欄（§5）：屬性 → 區統計(流明) → 迴路清單(功率) 疊放 */}
+      <div className="right-col">
+        <PropertyPanel />
+        <ZoneStatsPanel />
+        <CircuitPanel />
+      </div>
       <BottomBar />
       <Toast />
     </div>

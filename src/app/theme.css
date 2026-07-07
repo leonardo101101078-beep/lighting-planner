@@ -662,3 +662,19 @@ button {
   color: var(--text-dim, #999);
   background: var(--bg);
 }
+
+/* 右欄疊放（App.tsx）：屬性 → 區統計 → 迴路 */
+.right-col {
+  grid-area: properties;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow-y: auto;
+  min-height: 0;
+  border-left: 1px solid var(--border);
+  background: var(--panel);
+}
+.right-col > * {
+  border-left: none; /* 內層面板自己的左框線由外層取代 */
+  flex: 0 0 auto;
+}

@@ -157,6 +157,22 @@ export function PropertyPanel() {
                 鎖定歸區
               </label>
             </div>
+            {point.draft && (
+              <div className="field" style={{ fontSize: 12 }}>
+                <span className="field-label">AI 草稿（§7）</span>
+                <div className="property-panel__row">信心：{point.draft.confidence}</div>
+                {point.draft.reason && <div className="property-panel__row">理由：{point.draft.reason}</div>}
+                {point.draft.desc && <div className="property-panel__row">描述：{point.draft.desc}</div>}
+                <button
+                  type="button"
+                  className="btn btn-primary btn-block"
+                  style={{ marginTop: 6 }}
+                  onClick={() => updatePoint(point.id, { draft: undefined })}
+                >
+                  轉正式
+                </button>
+              </div>
+            )}
             <button
               type="button"
               className="btn btn-danger btn-block"
@@ -173,6 +189,7 @@ export function PropertyPanel() {
     }
 
     // 多點
+    const allDraft = selectedPoints.every((p) => p.draft)
     return (
       <div className="property-panel">
         <div className="property-panel__section">
@@ -196,6 +213,22 @@ export function PropertyPanel() {
               ))}
             </select>
           </div>
+          {allDraft && (
+            <div className="field" style={{ fontSize: 12 }}>
+              <span className="field-label">AI 草稿（§7）</span>
+              <div className="property-panel__row">全選 {selectedPoints.length} 顆草稿點</div>
+              <button
+                type="button"
+                className="btn btn-primary btn-block"
+                style={{ marginTop: 6 }}
+                onClick={() => {
+                  for (const p of selectedPoints) updatePoint(p.id, { draft: undefined })
+                }}
+              >
+                批次轉正式
+              </button>
+            </div>
+          )}
           <button
             type="button"
             className="btn btn-danger btn-block"

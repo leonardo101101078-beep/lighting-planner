@@ -9,6 +9,7 @@ import type { Tool } from '../store/contract'
 import { screenToWorld } from './screenToImage'
 import { BaseImageLayer } from './layers/BaseImageLayer'
 import { ZoneLayer } from './layers/ZoneLayer'
+import { CircuitLayer } from './layers/CircuitLayer'
 import { LineLayer } from './layers/LineLayer'
 import { PointLayer } from './layers/PointLayer'
 import { OverlayLayer } from './layers/OverlayLayer'
@@ -194,6 +195,7 @@ export function CanvasStage() {
       >
         <BaseImageLayer plan={plan} />
         <ZoneLayer planId={plan.id} zoomScale={zoomScale} />
+        <CircuitLayer planId={plan.id} zoomScale={zoomScale} />
         <LineLayer planId={plan.id} zoomScale={zoomScale} />
         <PointLayer planId={plan.id} zoomScale={zoomScale} hiddenIds={selectDrag.draggingIds} />
         <OverlayLayer
