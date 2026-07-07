@@ -9,12 +9,14 @@ import type { Tool } from '../store/contract'
 import { screenToWorld } from './screenToImage'
 import { BaseImageLayer } from './layers/BaseImageLayer'
 import { ZoneLayer } from './layers/ZoneLayer'
+import { LineLayer } from './layers/LineLayer'
 import { PointLayer } from './layers/PointLayer'
 import { OverlayLayer } from './layers/OverlayLayer'
 import { usePanZoom } from './interactions/usePanZoom'
 import { useSelectDrag } from './interactions/useSelectDrag'
 import { usePlacePoint } from './interactions/usePlacePoint'
 import { useDrawZone } from './interactions/useDrawZone'
+import { useDrawLine } from './interactions/useDrawLine'
 import { useCalibrate } from './interactions/useCalibrate'
 import { useCanvasKeyboard } from './interactions/useCanvasKeyboard'
 import { CalibrateDialog, CalibrateMagnifier } from '../panels/CalibrateDialog'
@@ -23,9 +25,9 @@ import type { XY } from '../domain/types'
 const TOOL_LABEL: Record<Tool, string> = {
   select: '選取',
   'place-point': '放置點位',
-  'draw-line': '繪製線燈（尚未開放）',
+  'draw-line': '繪製線燈',
   'draw-zone': '繪製分區',
-  calibrate: '校準（尚未開放）',
+  calibrate: '校準：點擊比例線兩端',
   annotate: '標註（尚未開放）',
 }
 
@@ -62,10 +64,11 @@ export function CanvasStage() {
   const selectDrag = useSelectDrag()
   const placePoint = usePlacePoint()
   const drawZone = useDrawZone()
+  const drawLine = useDrawLine()
   // 校準：兩點完成 → 開 CalibrateDialog 輸入實長
   const [calibrateReq, setCalibrateReq] = useState<{ p1: XY; p2: XY } | null>(null)
   const calibrate = useCalibrate((p1, p2) => setCalibrateReq({ p1, p2 }))
-  useCanvasKeyboard({ drawZone, calibrate })
+  useCanvasKeyboard({ drawZone, drawLine, calibrate })
 
   const viewport = panZoom.viewport
   const zoomScale = viewport && svgWidth > 0 ? svgWidth / viewport.w : 1
@@ -80,6 +83,12 @@ export function CanvasStage() {
       setTool('select')
       return
     }
+    // 右鍵退出線燈繪製：取消當前繪製中的線並回 select（§4.3#6「Esc/右鍵退出」）
+    if (tool === 'draw-line' && e.button === 2) {
+      drawLine.cancel()
+      setTool('select')
+      return
+    }
     if (panZoom.isPanTrigger(e)) {
       panZoom.beginPan(e)
       return
@@ -87,6 +96,10 @@ export function CanvasStage() {
     const worldPos = screenToWorld(svg, e.clientX, e.clientY)
     if (tool === 'draw-zone') {
       drawZone.onPointerDown(e, worldPos)
+      return
+    }
+    if (tool === 'draw-line') {
+      drawLine.onPointerDown(e, worldPos)
       return
     }
     if (tool === 'calibrate') {
@@ -110,6 +123,10 @@ export function CanvasStage() {
     const worldPos = screenToWorld(svg, e.clientX, e.clientY)
     if (tool === 'draw-zone') {
       drawZone.onPointerMove(worldPos, e.shiftKey)
+      return
+    }
+    if (tool === 'draw-line') {
+      drawLine.onPointerMove(worldPos, e.shiftKey)
       return
     }
     if (tool === 'calibrate') {
@@ -143,6 +160,7 @@ export function CanvasStage() {
 
   function handleDoubleClick() {
     if (tool === 'draw-zone') drawZone.onDoubleClick()
+    if (tool === 'draw-line') drawLine.onDoubleClick()
   }
 
   if (plans.length === 0) {
@@ -176,12 +194,14 @@ export function CanvasStage() {
       >
         <BaseImageLayer plan={plan} />
         <ZoneLayer planId={plan.id} zoomScale={zoomScale} />
+        <LineLayer planId={plan.id} zoomScale={zoomScale} />
         <PointLayer planId={plan.id} zoomScale={zoomScale} hiddenIds={selectDrag.draggingIds} />
         <OverlayLayer
           zoomScale={zoomScale}
           marqueeRect={selectDrag.marqueeRect}
           dragPreview={selectDrag.dragPreview}
           drawZone={{ vertices: drawZone.vertices, previewPoint: drawZone.previewPoint }}
+          drawLine={{ vertices: drawLine.vertices, previewPoint: drawLine.previewPoint }}
           guides={selectDrag.guides}
         />
         {tool === 'calibrate' && (
@@ -221,6 +241,13 @@ export function CanvasStage() {
           onClick={() => setTool('draw-zone')}
         >
           繪製分區
+        </button>
+        <button
+          type="button"
+          className={`btn btn-sm ${tool === 'draw-line' ? 'btn-primary' : ''}`}
+          onClick={() => setTool('draw-line')}
+        >
+          繪製線燈
         </button>
         <span className="badge">{TOOL_LABEL[tool]}</span>
       </div>

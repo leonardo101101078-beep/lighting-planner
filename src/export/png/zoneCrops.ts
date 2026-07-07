@@ -35,9 +35,10 @@ export async function renderZoneCrops(project: Project): Promise<Record<string, 
     const plan = project.plans.find((p) => p.id === zone.planId)
     if (!plan) continue
 
-    const svg = buildExportSvgElement(plan, project.zones, project.points, project.fixtureLibrary, numbers, {
+    const svg = buildExportSvgElement(plan, project.zones, project.points, project.lines, project.fixtureLibrary, numbers, {
       includePoints: true,
       includeZones: true,
+      includeLines: true,
     })
 
     const box = bbox(zone.polygon)
@@ -65,9 +66,10 @@ export async function renderPlanOverviewPng(project: Project, planId: string): P
   if (!plan) throw new Error(`renderPlanOverviewPng: 找不到樓層 ${planId}`)
 
   const numbers = buildDisplayNumbers(project)
-  const svg = buildExportSvgElement(plan, project.zones, project.points, project.fixtureLibrary, numbers, {
+  const svg = buildExportSvgElement(plan, project.zones, project.points, project.lines, project.fixtureLibrary, numbers, {
     includePoints: false,
     includeZones: false,
+    includeLines: false,
   })
 
   const viewBox = { x: 0, y: 0, w: plan.imageNaturalW, h: plan.imageNaturalH }

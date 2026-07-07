@@ -20,12 +20,14 @@ export function OverlayLayer({
   marqueeRect,
   dragPreview,
   drawZone,
+  drawLine,
   guides,
 }: {
   zoomScale: number
   marqueeRect: { x0: number; y0: number; x1: number; y1: number } | null
   dragPreview: Map<string, XY> | null
   drawZone: { vertices: XY[]; previewPoint: XY | null }
+  drawLine?: { vertices: XY[]; previewPoint: XY | null }
   guides?: SnapGuide[]
 }) {
   const points = useProjectStore((s) => s.project.points)
@@ -138,6 +140,30 @@ export function OverlayLayer({
       {drawZone.vertices.map((v, i) => (
         <circle key={i} cx={v.x} cy={v.y} r={4 / zoomScale} fill="#c9a86a" />
       ))}
+
+      {drawLine &&
+        (() => {
+          const previewLineVertices = drawLine.previewPoint
+            ? [...drawLine.vertices, drawLine.previewPoint]
+            : drawLine.vertices
+          return (
+            <>
+              {previewLineVertices.length > 1 && (
+                <polyline
+                  points={previewLineVertices.map((v) => `${v.x},${v.y}`).join(' ')}
+                  fill="none"
+                  stroke="#c9a86a"
+                  strokeDasharray="6 4"
+                  strokeWidth={1.5}
+                  vectorEffect="non-scaling-stroke"
+                />
+              )}
+              {drawLine.vertices.map((v, i) => (
+                <circle key={`dl-${i}`} cx={v.x} cy={v.y} r={4 / zoomScale} fill="#c9a86a" />
+              ))}
+            </>
+          )
+        })()}
     </g>
   )
 }

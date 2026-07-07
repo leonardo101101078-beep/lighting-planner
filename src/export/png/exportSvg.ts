@@ -3,8 +3,9 @@
 // 純建構函式：document.createElementNS 手刻元素樹，不掛事件、無 overlay。
 // 硬性限制（設計書第 1 節）：禁 <filter>/<foreignObject>，光暈一律 radialGradient，
 // 文字一律系統字體串。
-import type { FixtureType, FloorPlan, LightPoint, Zone } from '../../domain/types'
+import type { FixtureType, FloorPlan, LightPoint, LineFixture, Zone } from '../../domain/types'
 import { bbox } from '../../domain/geometry'
+import { lineLengthCm, formatLength } from '../../domain/lineLength'
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
 const XLINK_NS = 'http://www.w3.org/1999/xlink'
@@ -13,6 +14,7 @@ const FONT = '"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif'
 export interface BuildExportSvgOptions {
   includePoints: boolean
   includeZones: boolean
+  includeLines: boolean
 }
 
 /**
@@ -26,6 +28,7 @@ export function buildExportSvgElement(
   plan: FloorPlan,
   zones: Zone[],
   points: LightPoint[],
+  lines: LineFixture[],
   fixtures: FixtureType[],
   numbers: Map<string, string>,
   opts: BuildExportSvgOptions,
@@ -39,6 +42,13 @@ export function buildExportSvgElement(
 
   const planZones = zones.filter((z) => z.planId === plan.id)
   const planPoints = points.filter((p) => p.planId === plan.id)
+  const planLines = lines.filter((l) => l.planId === plan.id)
+
+  // 點/線共用：實心圓直徑 = imageNaturalW 的 1.6%（夾 12–40px）；線寬 = 點直徑 0.5 倍（§6.1）。
+  const dotDiameter = clamp(plan.imageNaturalW * 0.016, 12, 40)
+  const dotR = dotDiameter / 2
+  const glowR = (dotDiameter * 2.2) / 2
+  const fontSize = dotDiameter * 0.9
 
   if (opts.includeZones) {
     const zoneGroup = document.createElementNS(SVG_NS, 'g')
@@ -51,13 +61,20 @@ export function buildExportSvgElement(
     svg.appendChild(zoneGroup)
   }
 
+  if (opts.includeLines) {
+    const fixtureById = new Map(fixtures.map((f) => [f.id, f]))
+    const lineGroup = document.createElementNS(SVG_NS, 'g')
+    const lineStrokeW = dotDiameter * 0.5
+    for (const line of planLines) {
+      const fixture = line.fixtureTypeId ? fixtureById.get(line.fixtureTypeId) : undefined
+      const label = numbers.get(line.id) ?? ''
+      lineGroup.appendChild(buildLineGroup(line, fixture, label, plan, lineStrokeW, fontSize))
+    }
+    svg.appendChild(lineGroup)
+  }
+
   if (opts.includePoints) {
     const fixtureById = new Map(fixtures.map((f) => [f.id, f]))
-
-    const dotDiameter = clamp(plan.imageNaturalW * 0.016, 12, 40)
-    const dotR = dotDiameter / 2
-    const glowR = (dotDiameter * 2.2) / 2
-    const fontSize = dotDiameter * 0.9
 
     const defs = document.createElementNS(SVG_NS, 'defs')
     for (const fixture of fixtures) {
@@ -182,6 +199,48 @@ function buildPointGroup(
   text.setAttribute('font-family', FONT)
   text.textContent = label
   g.appendChild(text)
+
+  return g
+}
+
+/** 線燈：折線（線寬 = 點直徑 0.5 倍，無型號=灰虛線）＋中點序號/實長標籤（深字白描邊，比照點標籤樣式）。 */
+function buildLineGroup(
+  line: LineFixture,
+  fixture: FixtureType | undefined,
+  label: string,
+  plan: FloorPlan,
+  strokeW: number,
+  fontSize: number,
+): SVGGElement {
+  const g = document.createElementNS(SVG_NS, 'g') as SVGGElement
+
+  const polyline = document.createElementNS(SVG_NS, 'polyline')
+  polyline.setAttribute('points', line.vertices.map((v) => `${v.x},${v.y}`).join(' '))
+  polyline.setAttribute('fill', 'none')
+  polyline.setAttribute('stroke', fixture ? fixture.dotColor : '#888888')
+  polyline.setAttribute('stroke-width', String(strokeW))
+  polyline.setAttribute('stroke-linecap', 'round')
+  polyline.setAttribute('stroke-linejoin', 'round')
+  if (!fixture) polyline.setAttribute('stroke-dasharray', `${strokeW * 1.5} ${strokeW}`)
+  g.appendChild(polyline)
+
+  const mid = line.vertices[Math.floor(line.vertices.length / 2)]
+  if (mid) {
+    const lengthText = formatLength(lineLengthCm(line, plan), plan.sourceGrade === 'photo')
+    const text = document.createElementNS(SVG_NS, 'text')
+    text.setAttribute('x', String(mid.x))
+    text.setAttribute('y', String(mid.y - fontSize * 0.6))
+    text.setAttribute('font-size', String(fontSize))
+    text.setAttribute('fill', '#1f1c18')
+    text.setAttribute('stroke', '#ffffff')
+    text.setAttribute('stroke-width', String(Math.max(2, fontSize * 0.18)))
+    text.setAttribute('paint-order', 'stroke')
+    text.setAttribute('font-weight', 'bold')
+    text.setAttribute('text-anchor', 'middle')
+    text.setAttribute('font-family', FONT)
+    text.textContent = `${label} ${lengthText}`
+    g.appendChild(text)
+  }
 
   return g
 }

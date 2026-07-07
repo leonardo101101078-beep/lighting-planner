@@ -6,6 +6,7 @@ import { useProjectStore, undo, redo } from '../../store/projectStore'
 import { useUiStore } from '../../store/uiStore'
 import { assignZone } from '../../domain/zoneAssign'
 import type { useDrawZone } from './useDrawZone'
+import type { useDrawLine } from './useDrawLine'
 
 function isInputFocused(): boolean {
   const el = document.activeElement
@@ -14,9 +15,10 @@ function isInputFocused(): boolean {
 
 export function useCanvasKeyboard(params: {
   drawZone: ReturnType<typeof useDrawZone>
+  drawLine?: ReturnType<typeof useDrawLine>
   calibrate?: { isDrawing: boolean; cancel: () => void }
 }) {
-  const { drawZone, calibrate } = params
+  const { drawZone, drawLine, calibrate } = params
   const points = useProjectStore((s) => s.project.points)
   const zones = useProjectStore((s) => s.project.zones)
   const movePoints = useProjectStore((s) => s.movePoints)
@@ -36,10 +38,11 @@ export function useCanvasKeyboard(params: {
         return
       }
 
-      // #6 繪製中 Enter = 結束繪製
-      if (e.key === 'Enter' && drawZone.isDrawing) {
+      // #6 繪製中 Enter = 結束繪製（分區或線燈）
+      if (e.key === 'Enter' && (drawZone.isDrawing || drawLine?.isDrawing)) {
         e.preventDefault()
-        drawZone.finish()
+        if (drawZone.isDrawing) drawZone.finish()
+        else drawLine?.finish()
         return
       }
 
@@ -48,6 +51,11 @@ export function useCanvasKeyboard(params: {
         if (drawZone.isDrawing) {
           e.preventDefault()
           drawZone.retreatVertex()
+          return
+        }
+        if (drawLine?.isDrawing) {
+          e.preventDefault()
+          drawLine.retreatVertex()
           return
         }
         if (isInputFocused()) return
@@ -62,6 +70,10 @@ export function useCanvasKeyboard(params: {
       if (e.key === 'Escape') {
         if (drawZone.isDrawing) {
           drawZone.cancel()
+          return
+        }
+        if (drawLine?.isDrawing) {
+          drawLine.cancel()
           return
         }
         if (calibrate?.isDrawing) {
@@ -102,5 +114,5 @@ export function useCanvasKeyboard(params: {
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [drawZone, points, zones, movePoints, removeElements, selection, clearSelection, setTool])
+  }, [drawZone, drawLine, points, zones, movePoints, removeElements, selection, clearSelection, setTool])
 }

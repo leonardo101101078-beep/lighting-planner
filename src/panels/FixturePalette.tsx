@@ -26,9 +26,10 @@ export function FixturePalette() {
 
   const list = fixtureLibrary.filter((f) => f.shape === activeShape)
 
-  function handlePick(id: string) {
-    setActiveFixtureType(id)
-    setTool('place-point')
+  // 線狀款切換到 draw-line 工具，其餘（點狀/方形）沿用 place-point（§4.3#8 放置黏性）。
+  function handlePick(f: FixtureType) {
+    setActiveFixtureType(f.id)
+    setTool(f.shape === 'line' ? 'draw-line' : 'place-point')
   }
 
   return (
@@ -57,7 +58,7 @@ export function FixturePalette() {
             className={
               'fixture-palette__item' + (activeFixtureTypeId === f.id ? ' fixture-palette__item--active' : '')
             }
-            onClick={() => handlePick(f.id)}
+            onClick={() => handlePick(f)}
           >
             <span className="fixture-palette__dot" style={{ background: f.dotColor }} />
             <span className="fixture-palette__info">

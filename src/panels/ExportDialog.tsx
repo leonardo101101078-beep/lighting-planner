@@ -4,6 +4,7 @@ import type { ExportSnapshot, Project } from '../domain/types'
 import { buildQuantitySummary } from '../domain/summary'
 import { validateForExport } from '../domain/validate'
 import { buildDisplayNumbers } from '../domain/numbering'
+import { lineLengthCm } from '../domain/lineLength'
 import { computeChangeSummary, formatChangeSummaryText } from '../domain/diff'
 import { changeSummaryFileName, pptxFileName, xlsxFileName } from '../export/filename'
 import { downloadProjectFile } from '../store/projectFile'
@@ -177,8 +178,12 @@ export function ExportDialog({ open, onClose }: Props) {
         versionN,
         dateISO: todayISO(),
         points: project.points.map((p) => ({ id: p.id, zoneId: p.zoneId, x: p.x, y: p.y, fixtureTypeId: p.fixtureTypeId })),
-        // lengthCm 先填 0：折線實長需底圖比例校準才能算，P4 才會補上；此處僅記錄型號/歸區供變更摘要比對。
-        lines: project.lines.map((l) => ({ id: l.id, zoneId: l.zoneId, fixtureTypeId: l.fixtureTypeId, lengthCm: 0 })),
+        // lengthCm = 該樓層已校準時的折線實長；未校準（lineLengthCm 回 null）以 0 代替。
+        lines: project.lines.map((l) => {
+          const linePlan = project.plans.find((p) => p.id === l.planId)
+          const cm = linePlan ? lineLengthCm(l, linePlan) : null
+          return { id: l.id, zoneId: l.zoneId, fixtureTypeId: l.fixtureTypeId, lengthCm: cm ?? 0 }
+        }),
       }
       pushSnapshot(currSnapshot)
 
