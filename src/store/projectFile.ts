@@ -28,7 +28,8 @@ export function downloadProjectFile(project: Project): void {
   document.body.appendChild(a)
   a.click()
   document.body.removeChild(a)
-  URL.revokeObjectURL(url)
+  // 延遲 revoke：立即撤銷可能讓瀏覽器來不及開始下載（大 blob 尤甚）
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
 
   useUiStore.getState().markProjectFileDownloaded()
 }

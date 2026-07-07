@@ -11,6 +11,8 @@ import { exportFullPlanPng, downloadDataUrl } from '../export/png/svgToPng'
 import { PdfPagePicker } from './PdfPagePicker'
 import type { PdfPagePickResult } from './PdfPagePicker'
 import { MetaForm } from './MetaForm'
+import { ExportDialog } from './ExportDialog'
+import { ExtraItemsEditor } from './ExtraItemsEditor'
 import type { FloorPlan } from '../domain/types'
 
 const LAST_DOWNLOAD_WARN_MINUTES = 30
@@ -42,6 +44,8 @@ export function TopBar() {
   const showToast = useUiStore((s) => s.showToast)
 
   const [metaOpen, setMetaOpen] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
+  const [extraItemsOpen, setExtraItemsOpen] = useState(false)
   const [hoveredPlanId, setHoveredPlanId] = useState<string | null>(null)
   const [pdfFile, setPdfFile] = useState<File | null>(null)
   const [pendingPlan, setPendingPlan] = useState<PendingPlan | null>(null)
@@ -251,7 +255,11 @@ export function TopBar() {
         匯出全圖 PNG
       </button>
 
-      <button type="button" className="btn btn-sm" disabled title="後續階段開放">
+      <button type="button" className="btn btn-sm" onClick={() => setExtraItemsOpen(true)}>
+        報價附加項
+      </button>
+
+      <button type="button" className="btn btn-sm btn-primary" onClick={() => setExportOpen(true)}>
         一鍵匯出報表
       </button>
 
@@ -267,6 +275,8 @@ export function TopBar() {
       </span>
 
       <MetaForm open={metaOpen} onClose={() => setMetaOpen(false)} />
+      <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)} />
+      <ExtraItemsEditor open={extraItemsOpen} onClose={() => setExtraItemsOpen(false)} />
 
       {pdfFile && <PdfPagePicker file={pdfFile} onPick={handlePdfPick} onClose={() => setPdfFile(null)} />}
 
