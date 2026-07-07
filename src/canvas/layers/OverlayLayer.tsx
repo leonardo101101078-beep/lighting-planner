@@ -1,18 +1,32 @@
-// Overlay：選取框／繪製預覽線／拖曳中的臨時位置圓點。全部 pointer-events:none，
+// Overlay：選取框／繪製預覽線／拖曳中的臨時位置圓點／吸附輔助線（§4.3#9）。全部 pointer-events:none，
 // 獨立 <g data-export-exclude>，供後續 PNG 匯出克隆 svg 時剔除本層。框線用 non-scaling-stroke。
 import { useProjectStore } from '../../store/projectStore'
 import type { XY } from '../../domain/types'
+import type { SnapGuide } from '../interactions/snapping'
+
+const SNAP_COLOR = '#00e5ff' // 亮青色
+
+/** 箭頭三角形頂點字串：tip 為箭頭尖端，(dirX, dirY) 為指向 tip 的單位向量 */
+function arrowHeadPoints(tip: XY, dirX: number, dirY: number, size: number): string {
+  const backX = tip.x - dirX * size
+  const backY = tip.y - dirY * size
+  const perpX = -dirY * size * 0.5
+  const perpY = dirX * size * 0.5
+  return `${tip.x},${tip.y} ${backX + perpX},${backY + perpY} ${backX - perpX},${backY - perpY}`
+}
 
 export function OverlayLayer({
   zoomScale,
   marqueeRect,
   dragPreview,
   drawZone,
+  guides,
 }: {
   zoomScale: number
   marqueeRect: { x0: number; y0: number; x1: number; y1: number } | null
   dragPreview: Map<string, XY> | null
   drawZone: { vertices: XY[]; previewPoint: XY | null }
+  guides?: SnapGuide[]
 }) {
   const points = useProjectStore((s) => s.project.points)
   const fixtureLibrary = useProjectStore((s) => s.project.fixtureLibrary)
@@ -53,6 +67,60 @@ export function OverlayLayer({
             />
           )
         })}
+
+      {guides?.map((g, i) => {
+        if (g.kind === 'align-x' || g.kind === 'align-y') {
+          return (
+            <line
+              key={`guide-${i}`}
+              x1={g.from.x}
+              y1={g.from.y}
+              x2={g.to.x}
+              y2={g.to.y}
+              stroke={SNAP_COLOR}
+              strokeWidth={1.5}
+              strokeDasharray="4 3"
+              vectorEffect="non-scaling-stroke"
+            />
+          )
+        }
+        // equidistant：雙向小箭頭線＋中點間距標籤
+        const dx = g.to.x - g.from.x
+        const dy = g.to.y - g.from.y
+        const len = Math.hypot(dx, dy) || 1
+        const ux = dx / len
+        const uy = dy / len
+        const arrowSize = 6 / zoomScale
+        const midX = (g.from.x + g.to.x) / 2
+        const midY = (g.from.y + g.to.y) / 2
+        return (
+          <g key={`guide-${i}`}>
+            <line
+              x1={g.from.x}
+              y1={g.from.y}
+              x2={g.to.x}
+              y2={g.to.y}
+              stroke={SNAP_COLOR}
+              strokeWidth={1.5}
+              vectorEffect="non-scaling-stroke"
+            />
+            <polygon points={arrowHeadPoints(g.from, -ux, -uy, arrowSize)} fill={SNAP_COLOR} />
+            <polygon points={arrowHeadPoints(g.to, ux, uy, arrowSize)} fill={SNAP_COLOR} />
+            {g.label && (
+              <text
+                x={midX}
+                y={midY - 6 / zoomScale}
+                fontSize={11 / zoomScale}
+                fill={SNAP_COLOR}
+                textAnchor="middle"
+                fontFamily='"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif'
+              >
+                {g.label}
+              </text>
+            )}
+          </g>
+        )
+      })}
 
       {drawZone.vertices.length >= 3 && (
         <polygon points={drawZone.vertices.map((v) => `${v.x},${v.y}`).join(' ')} fill="rgba(201,168,106,0.12)" stroke="none" />

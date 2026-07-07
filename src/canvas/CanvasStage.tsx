@@ -15,7 +15,10 @@ import { usePanZoom } from './interactions/usePanZoom'
 import { useSelectDrag } from './interactions/useSelectDrag'
 import { usePlacePoint } from './interactions/usePlacePoint'
 import { useDrawZone } from './interactions/useDrawZone'
+import { useCalibrate } from './interactions/useCalibrate'
 import { useCanvasKeyboard } from './interactions/useCanvasKeyboard'
+import { CalibrateDialog, CalibrateMagnifier } from '../panels/CalibrateDialog'
+import type { XY } from '../domain/types'
 
 const TOOL_LABEL: Record<Tool, string> = {
   select: '選取',
@@ -59,7 +62,10 @@ export function CanvasStage() {
   const selectDrag = useSelectDrag()
   const placePoint = usePlacePoint()
   const drawZone = useDrawZone()
-  useCanvasKeyboard({ drawZone })
+  // 校準：兩點完成 → 開 CalibrateDialog 輸入實長
+  const [calibrateReq, setCalibrateReq] = useState<{ p1: XY; p2: XY } | null>(null)
+  const calibrate = useCalibrate((p1, p2) => setCalibrateReq({ p1, p2 }))
+  useCanvasKeyboard({ drawZone, calibrate })
 
   const viewport = panZoom.viewport
   const zoomScale = viewport && svgWidth > 0 ? svgWidth / viewport.w : 1
@@ -83,6 +89,10 @@ export function CanvasStage() {
       drawZone.onPointerDown(e, worldPos)
       return
     }
+    if (tool === 'calibrate') {
+      calibrate.onPointerDown(e, worldPos)
+      return
+    }
     if (tool === 'place-point') {
       placePoint.onPointerDown(e, worldPos)
       return
@@ -100,6 +110,10 @@ export function CanvasStage() {
     const worldPos = screenToWorld(svg, e.clientX, e.clientY)
     if (tool === 'draw-zone') {
       drawZone.onPointerMove(worldPos, e.shiftKey)
+      return
+    }
+    if (tool === 'calibrate') {
+      calibrate.onPointerMove(worldPos, { x: e.clientX, y: e.clientY })
       return
     }
     if (tool === 'select') {
@@ -168,8 +182,30 @@ export function CanvasStage() {
           marqueeRect={selectDrag.marqueeRect}
           dragPreview={selectDrag.dragPreview}
           drawZone={{ vertices: drawZone.vertices, previewPoint: drawZone.previewPoint }}
+          guides={selectDrag.guides}
         />
+        {tool === 'calibrate' && (
+          <g data-export-exclude pointerEvents="none">
+            {calibrate.p1 && calibrate.previewPoint && (
+              <line
+                x1={calibrate.p1.x} y1={calibrate.p1.y}
+                x2={calibrate.previewPoint.x} y2={calibrate.previewPoint.y}
+                stroke="#00e5ff" strokeDasharray="6 4" vectorEffect="non-scaling-stroke"
+              />
+            )}
+            {calibrate.magnifier && (
+              <CalibrateMagnifier plan={plan} worldPos={calibrate.magnifier.worldPos} zoomScale={zoomScale} />
+            )}
+          </g>
+        )}
       </svg>
+      <CalibrateDialog
+        open={calibrateReq !== null}
+        p1={calibrateReq?.p1 ?? { x: 0, y: 0 }}
+        p2={calibrateReq?.p2 ?? { x: 0, y: 0 }}
+        planId={plan.id}
+        onClose={() => setCalibrateReq(null)}
+      />
 
       <div style={{ position: 'absolute', top: 10, left: 10, display: 'flex', alignItems: 'center', gap: 8 }}>
         <button

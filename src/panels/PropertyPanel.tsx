@@ -1,5 +1,6 @@
 // 右欄：依 uiStore.selection 切換顯示點/多點/區屬性。線/迴路屬後續階段（P4/P5），先留 TODO。
 import { buildDisplayNumbers } from '../domain/numbering'
+import { zonePing } from '../domain/calibration'
 import { useProjectStore } from '../store/projectStore'
 import { useUiStore } from '../store/uiStore'
 
@@ -28,6 +29,18 @@ export function PropertyPanel() {
   // 單一區
   if (selection.size === 1 && selectedZones.length === 1) {
     const zone = selectedZones[0]
+    const plan = project.plans.find((p) => p.id === zone.planId) ?? null
+    const ping = plan ? zonePing(zone, plan) : { value: null, estimated: false, overridden: false }
+    // 【規格未定義、自行決定】overridden（手填）與 estimated（翻拍圖 [估]）同時成立時，
+    // 手填視為使用者明確輸入的準確值，優先顯示「手填」而非 [估]。
+    const pingText =
+      ping.value == null
+        ? '未校準'
+        : ping.overridden
+          ? `${ping.value.toFixed(1)} 坪（手填）`
+          : ping.estimated
+            ? `[估]${ping.value.toFixed(1)} 坪`
+            : `${ping.value.toFixed(1)} 坪`
     return (
       <div className="property-panel">
         <div className="property-panel__section">
@@ -61,6 +74,10 @@ export function PropertyPanel() {
                 updateZone(zone.id, { areaOverridePing: e.target.value === '' ? undefined : Number(e.target.value) })
               }
             />
+          </div>
+          <div className="field">
+            <span className="field-label">坪數</span>
+            <div className="property-panel__row">{pingText}</div>
           </div>
           <div className="field">
             <label className="checkbox-label">

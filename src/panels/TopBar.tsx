@@ -40,6 +40,7 @@ export function TopBar() {
 
   const currentPlanId = useUiStore((s) => s.currentPlanId)
   const setCurrentPlan = useUiStore((s) => s.setCurrentPlan)
+  const setTool = useUiStore((s) => s.setTool)
   const lastProjectFileDownloadAt = useUiStore((s) => s.lastProjectFileDownloadAt)
   const showToast = useUiStore((s) => s.showToast)
 
@@ -230,7 +231,7 @@ export function TopBar() {
         onChange={handleUploadChange}
       />
 
-      <button type="button" className="btn btn-sm" disabled title="後續階段開放">
+      <button type="button" className="btn btn-sm" disabled={!currentPlan} onClick={() => setTool('calibrate')}>
         校準
       </button>
       <button type="button" className="btn btn-sm" disabled title="後續階段開放">

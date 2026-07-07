@@ -12,8 +12,11 @@ function isInputFocused(): boolean {
   return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')
 }
 
-export function useCanvasKeyboard(params: { drawZone: ReturnType<typeof useDrawZone> }) {
-  const { drawZone } = params
+export function useCanvasKeyboard(params: {
+  drawZone: ReturnType<typeof useDrawZone>
+  calibrate?: { isDrawing: boolean; cancel: () => void }
+}) {
+  const { drawZone, calibrate } = params
   const points = useProjectStore((s) => s.project.points)
   const zones = useProjectStore((s) => s.project.zones)
   const movePoints = useProjectStore((s) => s.movePoints)
@@ -59,6 +62,10 @@ export function useCanvasKeyboard(params: { drawZone: ReturnType<typeof useDrawZ
       if (e.key === 'Escape') {
         if (drawZone.isDrawing) {
           drawZone.cancel()
+          return
+        }
+        if (calibrate?.isDrawing) {
+          calibrate.cancel()
           return
         }
         if (selection.size > 0) {
