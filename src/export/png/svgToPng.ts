@@ -41,6 +41,8 @@ export async function exportSvgToPng(
 
   const clone = svgEl.cloneNode(true) as SVGSVGElement
   clone.querySelectorAll('[data-export-exclude]').forEach((el) => el.remove())
+  // 防呆：來源 svg 可能帶著隱藏用 style（visibility:hidden 等），序列化前一律清掉
+  clone.removeAttribute('style')
   clone.setAttribute('viewBox', `${viewBox.x} ${viewBox.y} ${viewBox.w} ${viewBox.h}`)
   clone.setAttribute('width', String(outputW))
   clone.setAttribute('height', String(outputH))

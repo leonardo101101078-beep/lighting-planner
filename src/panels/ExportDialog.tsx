@@ -1,13 +1,16 @@
-// 一鍵匯出報表對話框 — 設計書 §5（清單）／§6.0（檢核）／§3.7（匯出時自動下載專案檔）／§6.4（快照）。
-// P2 僅開放 XLSX；PPTX／分區 PNG 顯示但 disabled，待 P3。
+// 一鍵匯出報表對話框 — 設計書 §5（清單）／§6.0（檢核）／§3.7（匯出時自動下載專案檔）／§6.4（快照＋變更摘要）。
 import { useEffect, useState } from 'react'
-import type { Project } from '../domain/types'
+import type { ExportSnapshot, Project } from '../domain/types'
 import { buildQuantitySummary } from '../domain/summary'
 import { validateForExport } from '../domain/validate'
-import { xlsxFileName } from '../export/filename'
+import { buildDisplayNumbers } from '../domain/numbering'
+import { computeChangeSummary, formatChangeSummaryText } from '../domain/diff'
+import { changeSummaryFileName, pptxFileName, xlsxFileName } from '../export/filename'
 import { downloadProjectFile } from '../store/projectFile'
 import { useProjectStore } from '../store/projectStore'
 import { useUiStore } from '../store/uiStore'
+import { ChangeSummaryDialog } from './ChangeSummaryDialog'
+import { formatDateYYYYMMDD } from '../shared/format'
 
 interface Props {
   open: boolean
@@ -50,7 +53,12 @@ export function ExportDialog({ open, onClose }: Props) {
   const [deliveryDate, setDeliveryDate] = useState(todayISO())
   const [confirmedWarnings, setConfirmedWarnings] = useState<Set<string>>(new Set())
   const [xlsxChecked, setXlsxChecked] = useState(true)
+  const [pptxChecked, setPptxChecked] = useState(true)
+  const [pngChecked, setPngChecked] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [progressText, setProgressText] = useState('')
+  // 匯出完成後若有上一版快照 → 顯示變更摘要對話框（§6.4）
+  const [changeText, setChangeText] = useState<string | null>(null)
 
   // 每次開啟對話框重置：版本欄預設 meta.versionN、交付日期預設今天、已確認勾選清空。
   useEffect(() => {
@@ -59,19 +67,39 @@ export function ExportDialog({ open, onClose }: Props) {
       setDeliveryDate(todayISO())
       setConfirmedWarnings(new Set())
       setXlsxChecked(true)
+      setPptxChecked(true)
+      setPngChecked(false)
       setExporting(false)
+      setProgressText('')
+      setChangeText(null)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
   if (!open) return null
 
+  // 匯出完成後只顯示變更摘要（下載 .txt 一併由該對話框提供）
+  if (changeText !== null) {
+    return (
+      <ChangeSummaryDialog
+        open
+        text={changeText}
+        fileName={changeSummaryFileName({ ...project.meta, versionN, deliveryDateISO: deliveryDate })}
+        onClose={() => {
+          setChangeText(null)
+          onClose()
+        }}
+      />
+    )
+  }
+
   const summary = buildQuantitySummary(project)
   const issues = validateForExport(project)
   const errorIssues = issues.filter((i) => i.level === 'error')
   const warnIssues = issues.filter((i) => i.level === 'warn')
   const allWarnConfirmed = warnIssues.every((issue, idx) => confirmedWarnings.has(issueKey(issue.code, idx)))
-  const canExport = errorIssues.length === 0 && allWarnConfirmed && xlsxChecked && !exporting
+  const anyTarget = xlsxChecked || pptxChecked || pngChecked
+  const canExport = errorIssues.length === 0 && allWarnConfirmed && anyTarget && !exporting
 
   function toggleWarnConfirmed(key: string) {
     setConfirmedWarnings((s) => {
@@ -82,6 +110,9 @@ export function ExportDialog({ open, onClose }: Props) {
     })
   }
 
+  /** 連續下載之間的間隔：同一手勢連續多個下載，瀏覽器會默默擋掉後面的。 */
+  const gap = () => new Promise((r) => setTimeout(r, 600))
+
   async function handleExport() {
     if (!canExport) return
     setExporting(true)
@@ -91,33 +122,107 @@ export function ExportDialog({ open, onClose }: Props) {
         ...project,
         meta: { ...project.meta, versionN, deliveryDateISO: deliveryDate },
       }
+      const dateName = formatDateYYYYMMDD(deliveryDate)
 
-      const { buildQuoteXlsxBlob } = await import('../export/excel/quoteBuilder')
-      const blob = await buildQuoteXlsxBlob(exportProject, summary)
-      downloadBlob(blob, xlsxFileName(exportProject.meta))
+      if (xlsxChecked) {
+        setProgressText('產生報價單…')
+        const { buildQuoteXlsxBlob } = await import('../export/excel/quoteBuilder')
+        const blob = await buildQuoteXlsxBlob(exportProject, summary)
+        downloadBlob(blob, xlsxFileName(exportProject.meta))
+        await gap()
+      }
+
+      // PPTX 與分區 PNG 共用截圖素材（離屏 SVG 渲染，多樓層皆可）
+      let zoneShots: Record<string, { dataUrl: string; w: number; h: number }> | null = null
+      if (pptxChecked || pngChecked) {
+        setProgressText('渲染分區截圖…')
+        const { renderZoneCrops, renderPlanOverviewPng } = await import('../export/png/zoneCrops')
+        zoneShots = await renderZoneCrops(exportProject)
+
+        if (pptxChecked) {
+          setProgressText('產生 PPT…')
+          const overviews: Record<string, { dataUrl: string; w: number; h: number }> = {}
+          for (const plan of exportProject.plans) {
+            overviews[plan.id] = await renderPlanOverviewPng(exportProject, plan.id)
+          }
+          const { buildPptxBlob } = await import('../export/ppt/pptBuilder')
+          const pptBlob = await buildPptxBlob(exportProject, summary, { overviews, zoneShots })
+          downloadBlob(pptBlob, pptxFileName(exportProject.meta))
+          await gap()
+        }
+
+        if (pngChecked && zoneShots) {
+          setProgressText('下載分區 PNG…')
+          for (const zone of exportProject.zones.filter((z) => !z.excluded)) {
+            const shot = zoneShots[zone.id]
+            if (!shot) continue
+            const a = document.createElement('a')
+            a.href = shot.dataUrl
+            a.download = `${dateName}-${exportProject.meta.customerName}住宅案-${zone.code}${zone.name}.png`
+            document.body.appendChild(a)
+            a.click()
+            document.body.removeChild(a)
+            await gap()
+          }
+        }
+      }
 
       // §3.7 鐵律：一鍵匯出報表自動同時下載專案檔。
-      // 與上一個下載間隔 600ms：同一手勢連續兩個下載，瀏覽器會默默擋掉第二個。
-      await new Promise((r) => setTimeout(r, 600))
+      setProgressText('下載專案檔…')
       downloadProjectFile(exportProject)
 
-      pushSnapshot({
+      // §6.4：推快照＋與上一版比對產變更摘要
+      const prevSnapshot = project.exportSnapshots[project.exportSnapshots.length - 1] ?? null
+      const currSnapshot: ExportSnapshot = {
         versionN,
         dateISO: todayISO(),
         points: project.points.map((p) => ({ id: p.id, zoneId: p.zoneId, x: p.x, y: p.y, fixtureTypeId: p.fixtureTypeId })),
         // lengthCm 先填 0：折線實長需底圖比例校準才能算，P4 才會補上；此處僅記錄型號/歸區供變更摘要比對。
         lines: project.lines.map((l) => ({ id: l.id, zoneId: l.zoneId, fixtureTypeId: l.fixtureTypeId, lengthCm: 0 })),
-      })
+      }
+      pushSnapshot(currSnapshot)
 
       setMeta({ versionN, deliveryDateISO: deliveryDate })
       setMeta({ versionN: versionN + 1 })
 
-      showToast('info', '已匯出報價單並下載專案檔')
+      if (prevSnapshot) {
+        // numbersPrev 近似重建：沿用現存元素的 createdSeq（已刪元素以 0 代替，序號為近似值）。
+        // ExportSnapshot 為規格鎖定型別、不含 createdSeq，此為最簡可行解，列入交付說明。
+        const seqById = new Map<string, number>()
+        for (const p of project.points) seqById.set(p.id, p.createdSeq)
+        for (const l of project.lines) seqById.set(l.id, l.createdSeq)
+        const prevPseudo: Project = {
+          ...project,
+          points: prevSnapshot.points.map((p) => ({
+            id: p.id, planId: '', zoneId: p.zoneId, x: p.x, y: p.y,
+            fixtureTypeId: p.fixtureTypeId, createdSeq: seqById.get(p.id) ?? 0,
+          })),
+          lines: prevSnapshot.lines.map((l) => ({
+            id: l.id, planId: '', zoneId: l.zoneId, vertices: [],
+            fixtureTypeId: l.fixtureTypeId, createdSeq: seqById.get(l.id) ?? 0,
+          })),
+        }
+        const cs = computeChangeSummary(prevSnapshot, currSnapshot, {
+          zoneCodeById: new Map(project.zones.map((z) => [z.id, z.code])),
+          fixtureNameById: new Map(project.fixtureLibrary.map((f) => [f.id, `${f.series} ${f.styleName}`])),
+          numbersPrev: buildDisplayNumbers(prevPseudo),
+          numbersCurr: buildDisplayNumbers(project),
+        })
+        const text = formatChangeSummaryText(cs, { customerName: project.meta.customerName, dateISO: todayISO() })
+        showToast('info', '匯出完成，請確認變更摘要')
+        setExporting(false)
+        setProgressText('')
+        setChangeText(text)
+        return
+      }
+
+      showToast('info', '匯出完成並已下載專案檔')
       onClose()
     } catch (err) {
       showToast('error', err instanceof Error ? `匯出失敗：${err.message}` : '匯出失敗')
     } finally {
       setExporting(false)
+      setProgressText('')
     }
   }
 
@@ -188,13 +293,13 @@ export function ExportDialog({ open, onClose }: Props) {
             <input type="checkbox" checked={xlsxChecked} onChange={(e) => setXlsxChecked(e.target.checked)} />
             XLSX 報價單
           </label>
-          <label className="checkbox-label" style={{ marginBottom: 4, opacity: 0.5 }}>
-            <input type="checkbox" checked={false} disabled />
-            PPTX（P3 開放）
+          <label className="checkbox-label" style={{ marginBottom: 4 }}>
+            <input type="checkbox" checked={pptxChecked} onChange={(e) => setPptxChecked(e.target.checked)} />
+            PPTX 燈材方案簡報
           </label>
-          <label className="checkbox-label" style={{ opacity: 0.5 }}>
-            <input type="checkbox" checked={false} disabled />
-            分區 PNG（P3 開放）
+          <label className="checkbox-label">
+            <input type="checkbox" checked={pngChecked} onChange={(e) => setPngChecked(e.target.checked)} />
+            分區 PNG（每區一張）
           </label>
         </div>
 
@@ -234,7 +339,7 @@ export function ExportDialog({ open, onClose }: Props) {
             取消
           </button>
           <button type="button" className="btn btn-primary" disabled={!canExport} onClick={handleExport}>
-            {exporting ? '匯出中…' : '匯出'}
+            {exporting ? progressText || '匯出中…' : '匯出'}
           </button>
         </div>
       </div>
