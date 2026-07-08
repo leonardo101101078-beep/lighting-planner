@@ -270,6 +270,14 @@ export function TopBar() {
         新建專案
       </button>
 
+      <button
+        type="button"
+        className="btn btn-sm"
+        onClick={() => window.open(`${import.meta.env.BASE_URL}使用手冊.html`, '_blank', 'noopener')}
+      >
+        使用說明
+      </button>
+
       <span
         className={'badge' + (lastDownloadWarn ? ' badge-warn' : '')}
         style={{ marginLeft: 'auto', flexShrink: 0 }}

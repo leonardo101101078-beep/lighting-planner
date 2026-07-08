@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>燈光點位規劃工具 — 使用說明手冊</title>
+<style>
+/* ============================================================
+   視覺系統（沿用工具本身 theme.css 的 token）
+   底 #1a1816 / 面板 #221f1c / 邊框 #3a352e / 文字 #e8e0d3
+   暖金 #c9a86a / 暗金 #8a7248 / 危險 #d16a5f / 警告 #d1a545
+   字體 PingFang TC 系統串；內文 16px/1.75；圓角 4px
+   版式：左側 sticky 目錄 240px ＋ 主欄 max 860px
+   母題：燈點光暈（radial 金暈）——僅用於 hero 與章節圓點
+   ============================================================ */
+:root{
+  --bg:#1a1816; --panel:#221f1c; --raised:#2a2622; --border:#3a352e;
+  --text:#e8e0d3; --dim:#a89c8a; --accent:#c9a86a; --accent-dim:#8a7248;
+  --danger:#d16a5f; --warn:#d1a545; --ok:#5fae6f; --radius:4px;
+  --font:"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);
+  font-size:16px;line-height:1.75;text-wrap:pretty}
+
+/* ---------- 佈局 ---------- */
+.layout{display:grid;grid-template-columns:250px minmax(0,1fr);max-width:1180px;margin:0 auto}
+@media (max-width:900px){.layout{grid-template-columns:1fr}.toc{display:none}}
+main{padding:0 40px 96px;max-width:900px}
+@media (max-width:600px){main{padding:0 20px 64px}}
+
+/* ---------- 目錄 ---------- */
+.toc{position:sticky;top:0;align-self:start;height:100vh;overflow-y:auto;
+  padding:36px 8px 36px 24px;border-right:1px solid var(--border);font-size:13.5px}
+.toc .toc-title{color:var(--accent);font-weight:700;letter-spacing:.12em;margin-bottom:14px;font-size:12px}
+.toc a{display:block;color:var(--dim);text-decoration:none;padding:5px 10px;border-radius:var(--radius);
+  border-left:2px solid transparent}
+.toc a:hover{color:var(--text);background:var(--panel)}
+.toc a.lv2{padding-left:24px;font-size:12.5px}
+.toc a:target{color:var(--accent)}
+
+/* ---------- Hero ---------- */
+header.hero{padding:72px 0 48px;position:relative}
+.hero .glow{position:absolute;top:18px;left:-40px;width:220px;height:220px;border-radius:50%;
+  background:radial-gradient(circle,rgba(201,168,106,.16) 0%,rgba(201,168,106,0) 70%);pointer-events:none}
+.hero .kicker{color:var(--accent);letter-spacing:.28em;font-size:12.5px;font-weight:600}
+.hero h1{font-size:clamp(28px,4.5vw,40px);line-height:1.25;margin:10px 0 14px;font-weight:700}
+.hero p.tagline{color:var(--dim);max-width:38em;margin:0 0 22px}
+.badges{display:flex;gap:8px;flex-wrap:wrap}
+.badge{font-size:12px;color:var(--dim);border:1px solid var(--border);border-radius:999px;padding:3px 12px}
+.badge.gold{color:var(--accent);border-color:var(--accent-dim)}
+
+/* ---------- 章節 ---------- */
+section{margin-top:72px;scroll-margin-top:24px}
+h2{font-size:23px;margin:0 0 6px;display:flex;align-items:center;gap:12px;font-weight:700}
+h2 .dot{width:11px;height:11px;border-radius:50%;background:var(--accent);flex:none;
+  box-shadow:0 0 0 5px rgba(201,168,106,.14)}
+h2 .no{color:var(--accent-dim);font-size:14px;font-weight:600;letter-spacing:.1em}
+.sec-lede{color:var(--dim);margin:0 0 26px;font-size:15px}
+h3{font-size:17px;color:var(--accent);margin:34px 0 10px;font-weight:700}
+p{margin:0 0 14px}
+strong{color:#fff;font-weight:600}
+ul,ol{margin:0 0 16px;padding-left:24px}
+li{margin-bottom:6px}
+li::marker{color:var(--accent-dim)}
+
+/* ---------- 卡片／表格 ---------- */
+.card{background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:20px 24px;margin:0 0 18px}
+.card.callout{border-left:3px solid var(--accent)}
+.card.warn{border-left:3px solid var(--warn)}
+.table-wrap{overflow-x:auto;margin:0 0 18px}
+table{border-collapse:collapse;width:100%;font-size:14.5px;background:var(--panel);border-radius:6px}
+th{color:var(--accent);text-align:left;font-weight:600;font-size:13px;letter-spacing:.04em}
+th,td{border:1px solid var(--border);padding:9px 14px;vertical-align:top}
+td:first-child{white-space:nowrap;color:#fff}
+kbd{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;background:var(--raised);
+  border:1px solid var(--border);border-bottom-width:2px;border-radius:4px;padding:1px 7px;white-space:nowrap}
+code{font-family:ui-monospace,Menlo,monospace;font-size:13.5px;background:var(--raised);
+  border-radius:4px;padding:1px 6px;color:var(--accent)}
+pre{background:var(--raised);border:1px solid var(--border);border-radius:6px;
+  padding:16px 20px;overflow-x:auto;font-size:13px;line-height:1.7;margin:0 0 18px}
+pre code{background:none;padding:0;color:var(--text)}
+
+/* ---------- 快速上手步驟 ---------- */
+.steps{counter-reset:step;list-style:none;padding:0;margin:0 0 18px}
+.steps li{counter-increment:step;position:relative;padding:12px 16px 12px 58px;margin:0 0 8px;
+  background:var(--panel);border:1px solid var(--border);border-radius:6px}
+.steps li::before{content:counter(step);position:absolute;left:16px;top:50%;transform:translateY(-50%);
+  width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--bg);
+  font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center}
+
+/* ---------- 真相源示意 ---------- */
+.truth{display:flex;align-items:center;gap:0;flex-wrap:wrap;margin:22px 0 8px}
+.truth .node{background:var(--panel);border:1px solid var(--border);border-radius:6px;
+  padding:14px 20px;text-align:center;font-size:14px}
+.truth .node .t{color:var(--accent);font-weight:700;display:block;font-size:15px}
+.truth .node .s{color:var(--dim);font-size:12.5px}
+.truth .src{border-color:var(--accent-dim);box-shadow:0 0 24px rgba(201,168,106,.12)}
+.truth .arrow{color:var(--accent-dim);padding:0 14px;font-size:20px}
+.truth .outs{display:flex;flex-direction:column;gap:8px}
+
+/* ---------- 檢核色 ---------- */
+.pill{display:inline-block;border-radius:999px;font-size:12px;padding:1px 10px;margin-right:6px;white-space:nowrap}
+.pill.red{background:rgba(209,106,95,.15);color:var(--danger);border:1px solid var(--danger)}
+.pill.yellow{background:rgba(209,165,69,.13);color:var(--warn);border:1px solid var(--warn)}
+.pill.green{background:rgba(95,174,111,.13);color:var(--ok);border:1px solid var(--ok)}
+
+/* ---------- FAQ ---------- */
+details{background:var(--panel);border:1px solid var(--border);border-radius:6px;margin:0 0 10px;padding:0 20px}
+summary{cursor:pointer;padding:13px 0;font-weight:600;color:#fff;list-style:none}
+summary::before{content:"Q";color:var(--accent);font-weight:700;margin-right:10px}
+details[open] summary{border-bottom:1px solid var(--border)}
+details .a{padding:12px 0 16px;color:var(--text)}
+details .a::before{content:"A";color:var(--accent-dim);font-weight:700;margin-right:10px}
+
+footer{margin-top:88px;padding-top:24px;border-top:1px solid var(--border);color:var(--dim);font-size:13px}
+</style>
+</head>
+<body>
+<div class="layout">
+
+<nav class="toc" aria-label="目錄">
+  <div class="toc-title">目 錄</div>
+  <a href="#intro">一、這是什麼</a>
+  <a href="#features">二、功能清單</a>
+  <a href="#quickstart">三、快速上手</a>
+  <a href="#guide">四、操作教學</a>
+  <a class="lv2" href="#g-canvas">畫布與快捷鍵</a>
+  <a class="lv2" href="#g-zone">分區與排除區</a>
+  <a class="lv2" href="#g-lib">燈具庫與單價</a>
+  <a class="lv2" href="#g-line">線燈（燈帶）</a>
+  <a class="lv2" href="#g-cal">校準與驗證線</a>
+  <a class="lv2" href="#g-circuit">迴路</a>
+  <a class="lv2" href="#g-export">一鍵匯出與版本</a>
+  <a class="lv2" href="#g-ai">AI 草稿匯入</a>
+  <a class="lv2" href="#g-save">資料安全</a>
+  <a href="#faq">五、常見問題</a>
+  <a href="#manual-steps">六、人工步驟</a>
+</nav>
+
+<main>
+
+<header class="hero">
+  <div class="glow"></div>
+  <div class="kicker">萊廷照明 · 散客報價流程</div>
+  <h1>燈光點位規劃工具<br>使用說明手冊</h1>
+  <p class="tagline">上傳平面圖、標燈點、指定燈型——一鍵編譯出 PPT 燈材方案、Excel 報價單與分區點位圖，三處數量由架構保證一致。</p>
+  <div class="badges">
+    <span class="badge gold">版本 1.0（2026-07）</span>
+    <span class="badge">桌面瀏覽器 · Chrome / Edge 優先</span>
+    <span class="badge">單機使用 · 無帳號</span>
+  </div>
+</header>
+
+<!-- ================================================== -->
+<section id="intro">
+  <h2><span class="dot"></span>一、這是什麼<span class="no">01</span></h2>
+  <p class="sec-lede">網頁點位編輯器：客戶平面圖當底圖 → 圖上標點 → 一鍵產出交付檔案。</p>
+
+  <h3>設計理念：一個真相源</h3>
+  <p>過去的痛點：點位清單、PPT 產品卡、報價單<strong>三處數量常常對不起來</strong>，每次改版要人工同步三個檔案。</p>
+  <p>本工具的核心架構：<strong>圖上的圓點（結構化資料）是唯一真相源，PPT 與報價單只是編譯產物。</strong>三處數量由同一個彙總引擎計算——改點位 → 重新匯出 → 三處自動同步，不靠人工核對。</p>
+
+  <div class="truth">
+    <div class="node src"><span class="t">圓點層</span><span class="s">唯一真相源</span></div>
+    <div class="arrow">→</div>
+    <div class="node"><span class="t">彙總引擎</span><span class="s">同一份數量</span></div>
+    <div class="arrow">→</div>
+    <div class="outs">
+      <div class="node"><span class="t">PPT</span><span class="s">燈材方案簡報</span></div>
+      <div class="node"><span class="t">Excel</span><span class="s">簡易報價表</span></div>
+      <div class="node"><span class="t">PNG</span><span class="s">分區點位圖</span></div>
+    </div>
+  </div>
+
+  <h3>設計目標</h3>
+  <div class="table-wrap"><table>
+    <tr><th>目標</th><th>做法</th></tr>
+    <tr><td>三處數量永遠一致</td><td>單一彙總函式，PPT／Excel／畫布統計吃同一份輸出</td></tr>
+    <tr><td>改版不再手工同步</td><td>每次匯出自動存快照，第 2 版起自動產「變更摘要」</td></tr>
+    <tr><td>資料不遺失</td><td>自動存檔（三槽輪替）＋匯出時強制附專案 .json 備份</td></tr>
+    <tr><td>漏項擋在匯出前</td><td>匯出檢核：未分區點、未指定型號直接阻擋</td></tr>
+    <tr><td>AI 只當草稿</td><td>AI 讀圖產草稿點，人拖曳修正後轉正式才算數</td></tr>
+  </table></div>
+</section>
+
+<!-- ================================================== -->
+<section id="features">
+  <h2><span class="dot"></span>二、功能清單<span class="no">02</span></h2>
+
+  <h3>底圖與樓層</h3>
+  <ul>
+    <li>上傳圖片（JPG/PNG）或 PDF（多頁自動出縮圖選頁）</li>
+    <li>多樓層：每層一張底圖、分頁切換、各自記住視角</li>
+    <li>上傳時區分「CAD 圖／手機翻拍」——翻拍圖的坪數與實長自動掛 <code>[估]</code></li>
+    <li>大圖自動降採樣（長邊 2400px），不裁切、不變形</li>
+  </ul>
+
+  <h3>標點與編輯</h3>
+  <ul>
+    <li>燈具庫：內建 10 款種子燈具＋自建表單（含單價、圖片），庫 JSON 匯入匯出</li>
+    <li>點狀燈：連續放置、拖曳、多選（Shift＋框選）、方向鍵微調</li>
+    <li>線狀燈（燈帶/軌道）：折線繪製、頂點編輯、雙擊插入頂點</li>
+    <li>分區：多邊形框選、自動命名 A/B/C、排除區（衛浴/梯間不進報價）</li>
+    <li>自動歸區（放置與拖曳結束時判定，可鎖定）；自動編號 <code>A-01</code>，刪點遞補、跨區重編</li>
+    <li>吸附對齊：與既有點 X/Y 對齊（虛線輔助）、共線等距吸附（間距標籤）</li>
+    <li>復原/重做 50 步</li>
+  </ul>
+
+  <h3>比例與計算</h3>
+  <ul>
+    <li>比例校準：放大鏡輔助點兩點＋輸入實長 cm；第二條驗證線偏差 &gt;5% 警告</li>
+    <li>重新校準<strong>不會動任何點位</strong>，只影響坪數/實長換算</li>
+    <li>線燈實長自動計算；燈帶自動進位到整包（8.25m → 1 包 10m，備註保留實長）</li>
+    <li>分區坪數自動計算（可手填覆蓋）；流明達成率依區名自動對應房型標準（標「參考值」）</li>
+    <li>迴路：多選成組、最近鄰連線、總功率自動加總</li>
+  </ul>
+
+  <h3>匯出（一鍵報表）</h3>
+  <ul>
+    <li><strong>Excel 報價單</strong>：品名規格化、真公式小計/稅額、運費四列、固定備註 8 行、附加項（遙控器/負扣）</li>
+    <li><strong>PPT 燈材方案</strong>（版型 B）：封面、需求總覽、每區一頁（截圖＋產品卡＋區小計）、數量彙總頁</li>
+    <li><strong>分區 PNG</strong>：每區一張裁切圖</li>
+    <li>匯出前檢核：<span class="pill red">🔴 阻擋</span>未分區／未指定型號　<span class="pill yellow">🟡 確認</span>排除區有點／未校準／深度違規</li>
+    <li>版本管理：檔名自動帶日期與版次；第 2 版起自動產<strong>變更摘要 .txt</strong></li>
+    <li>每次匯出<strong>自動同時下載專案 .json</strong></li>
+  </ul>
+
+  <h3>AI 協作</h3>
+  <ul>
+    <li>匯入 AI 讀圖草稿 JSON：草稿點虛線圈、信心分色（高綠／中黃／低紅）</li>
+    <li>匯入後自動全選 → 拖曳/方向鍵<strong>整批平移</strong>修正整體偏移</li>
+    <li>逐點或批次「轉正式」；草稿點不進匯出</li>
+  </ul>
+</section>
+
+<!-- ================================================== -->
+<section id="quickstart">
+  <h2><span class="dot"></span>三、快速上手<span class="no">03</span></h2>
+  <p class="sec-lede">第一次用，10 分鐘出一版交付。</p>
+  <ol class="steps">
+    <li>開啟工具（<code>npm run dev</code> 或正式網址）</li>
+    <li>TopBar「＋上傳底圖」→ 選平面圖 → 選「CAD 圖」或「手機翻拍」</li>
+    <li>（要報燈帶或看坪數才需要）「校準」→ 點已知長度兩端 → 輸入實長 cm</li>
+    <li>「繪製分區」→ 沿房間框一圈 → <kbd>Enter</kbd> → 右欄取名（例「玄關+客廳」）</li>
+    <li>左欄點一款燈 → 圖上連續點放 → <kbd>Esc</kbd> 結束</li>
+    <li>TopBar 專案名 → 填客戶姓名、承辦人、基本需求、方案建議</li>
+    <li>「管理燈具庫」→ 要報價的款式填單價（選填；不填則兩處留空）</li>
+    <li>「報價附加項」→ 遙控器、優惠負扣等</li>
+    <li>「一鍵匯出報表」→ 解決紅色項目、勾黃色確認 → 匯出</li>
+    <li>收到 xlsx＋pptx＋專案.json（第 2 版起再加變更摘要.txt）</li>
+  </ol>
+  <div class="card callout">PPT 開啟後人工另存 PDF 即可寄客戶——工具刻意不做 PPT→PDF 轉檔。</div>
+</section>
+
+<!-- ================================================== -->
+<section id="guide">
+  <h2><span class="dot"></span>四、操作教學<span class="no">04</span></h2>
+
+  <h3 id="g-canvas">4.1 畫布操作與快捷鍵</h3>
+  <div class="table-wrap"><table>
+    <tr><th>操作</th><th>方式</th></tr>
+    <tr><td>縮放</td><td>滾輪／觸控板 pinch（縮放至游標）</td></tr>
+    <tr><td>平移</td><td><kbd>Space</kbd>＋拖曳／滑鼠中鍵／右鍵拖曳</td></tr>
+    <tr><td>選取</td><td>點擊；<kbd>Shift</kbd>＋點擊加選；空白處拖曳框選</td></tr>
+    <tr><td>移動點</td><td>拖曳（多選一起動）；方向鍵 1px、<kbd>Shift</kbd>＋方向鍵 10px</td></tr>
+    <tr><td>刪除</td><td><kbd>Delete</kbd> / <kbd>Backspace</kbd></td></tr>
+    <tr><td>復原／重做</td><td><kbd>Cmd/Ctrl＋Z</kbd>／<kbd>Shift＋Cmd/Ctrl＋Z</kbd></td></tr>
+    <tr><td>結束折線／分區</td><td><kbd>Enter</kbd> 或 雙擊</td></tr>
+    <tr><td>繪製中退一步</td><td><kbd>Backspace</kbd> 退頂點</td></tr>
+    <tr><td>取消／退出</td><td><kbd>Esc</kbd>（繪製中→取消；有選取→清空；否則→回選取工具）</td></tr>
+    <tr><td>重疊元素</td><td><kbd>Alt</kbd>＋點擊循環選取</td></tr>
+    <tr><td>鎖角度</td><td>繪製中按住 <kbd>Shift</kbd>（0/45/90°）</td></tr>
+  </table></div>
+
+  <h3 id="g-zone">4.2 分區與排除區</h3>
+  <ul>
+    <li>「繪製分區」逐點框出房間，<kbd>Enter</kbd> 結束後在右欄設定：</li>
+    <li><strong>代號</strong>（A、B…或多樓層格式 2-1）與<strong>名稱</strong>——名稱同時決定流明房型標準（含「客廳」→400 lm/坪…）</li>
+    <li><strong>天花深度 cm</strong>：填了之後，放「需要更深天花」的燈會即時警告（不阻擋，匯出檢核再列）</li>
+    <li><strong>排除區</strong>：衛浴、梯間勾選後區內點<strong>預設不進報價與 PPT</strong>；放點時提示一次</li>
+    <li>點的歸屬看「放置／拖完手時落在哪個區」；可勾「鎖定歸區」讓拖曳不改歸屬</li>
+  </ul>
+
+  <h3 id="g-lib">4.3 燈具庫與單價</h3>
+  <ul>
+    <li>左欄「管理燈具庫」：系列／款式／嵌孔／瓦數／光角／色溫／最低天花深度／圓點色／銷售單位</li>
+    <li><strong>單價選填</strong>：填了 → 同時進 PPT「售價」與 Excel「單價」；不填 → 兩處留空待人工</li>
+    <li><strong>自購品項</strong>：勾「不計價」→ 圖照標、PPT 卡片顯示「（自購）」、不進報價金額</li>
+    <li>「庫 JSON 匯出／匯入」可在專案間搬燈具庫</li>
+  </ul>
+
+  <h3 id="g-line">4.4 線燈（燈帶／磁吸軌道）</h3>
+  <ol>
+    <li>先校準該樓層（沒校準畫得出來但算不出實長，匯出會黃色提醒）</li>
+    <li>左欄切「線狀」分頁選款式 → 沿天花凹槽逐點畫折線 → <kbd>Enter</kbd></li>
+    <li>線上即時顯示實長；選中可拖頂點、雙擊線段中點插入頂點</li>
+    <li>報價自動進位：燈帶合計 8.25m → <strong>1 包（10m）</strong>，備註保留「實長8.25m」</li>
+  </ol>
+
+  <h3 id="g-cal">4.5 校準與驗證線</h3>
+  <ul>
+    <li>挑圖上一段<strong>已知長度</strong>（門寬、尺寸標註線）：「校準」→ 放大鏡輔助精準點兩端 → 輸入 cm</li>
+    <li>不確定圖是否等比：再畫一條<strong>驗證線</strong>——偏差 &gt;5% 警告「此圖比例不可靠」</li>
+    <li>重新校準隨時可做，<strong>點位座標完全不動</strong>，只有坪數／實長跟著變</li>
+  </ul>
+
+  <h3 id="g-circuit">4.6 迴路（開關分組）</h3>
+  <ol>
+    <li>框選同一迴路的燈（點或線皆可，≥2 個）</li>
+    <li>右欄「將目前選取成組」→ 圖上出現該色虛線連線（自動最近鄰排序）</li>
+    <li>面板顯示<strong>總功率 W</strong>；可改名、換色、調成員順序、解散</li>
+  </ol>
+
+  <h3 id="g-export">4.7 一鍵匯出與版本管理</h3>
+  <ul>
+    <li><strong>版本 N</strong>：預設上次＋1；決定 PPT 檔名「燈材方案N版」。<strong>交付日期</strong>決定所有檔名日期</li>
+    <li>檢核區：<span class="pill red">🔴 紅色必須先解決</span>（未分區點、未指定型號）；<span class="pill yellow">🟡 黃色逐項勾「已確認」</span></li>
+    <li>數量預覽表：匯出前最後肉眼複核</li>
+  </ul>
+  <div class="table-wrap"><table>
+    <tr><th>產物</th><th>檔名（自動）</th></tr>
+    <tr><td>報價單</td><td><code>{日期}-{姓名}住宅案.xlsx</code></td></tr>
+    <tr><td>燈材方案</td><td><code>{日期}-{姓名}住宅案-燈材方案{N}版.pptx</code></td></tr>
+    <tr><td>變更摘要</td><td><code>{日期}-{姓名}住宅案-變更摘要.txt</code>（第 2 版起）</td></tr>
+    <tr><td>專案備份</td><td><code>{姓名}-專案檔-{日期}.json</code>（永遠自動附帶）</td></tr>
+  </table></div>
+  <p><strong>變更摘要</strong>以點的身分（非序號）跨版比對——「A-03（原 B-02）移動」「A-01 換型：…→…」＋各款數量增減。</p>
+
+  <h3 id="g-ai">4.8 AI 草稿匯入</h3>
+  <ol>
+    <li>讓 AI 依《AI讀圖標燈規則.md》讀圖，輸出工具格式 JSON（範例見下）</li>
+    <li>TopBar「匯入AI草稿」→ 貼 JSON 或選檔 → 選目標樓層 → 匯入</li>
+    <li>看報告：幾點歸區成功、哪些區代號對不上（進未分區桶）、哪些燈型比不到（掛未指定）</li>
+    <li>「完成並全選草稿點」→ AI 的圖與底圖有整體偏移時，直接拖曳或方向鍵<strong>整批平移</strong></li>
+    <li>逐點檢查（右欄顯示 AI 理由與信心）→「轉正式」或「批次轉正式」</li>
+    <li>草稿點（虛線圈）不進報價——忘了轉正式，匯出數字會少</li>
+  </ol>
+<pre><code>{
+  "planName": "2F",
+  "zones": [{ "code": "A", "name": "玄關+客廳" }],
+  "points": [{
+    "zoneCode": "A",
+    "desc": "沙發左前角上方，離牆45cm",
+    "xPct": 23.0, "yPct": 31.0,
+    "suggestedFixture": "輕智能 95mm/18w 防眩弧面",
+    "confidence": "高",
+    "reason": "四角主光源"
+  }]
+}</code></pre>
+
+  <h3 id="g-save">4.9 資料安全與存檔</h3>
+  <ul>
+    <li>自動存檔：改動後 0.8 秒寫入瀏覽器（三槽輪替防壞檔覆蓋），關瀏覽器重開自動還原</li>
+    <li><strong><code>.json</code> 專案檔才是正式存檔</strong>：內嵌底圖、單檔完整、可跨瀏覽器匯入還原</li>
+    <li>TopBar 顯示「上次下載專案檔：N 分鐘前」，超過 30 分鐘變色提醒</li>
+    <li>存檔失敗（空間不足）會彈錯＋自動下載備份，絕不靜默失敗</li>
+    <li>一次編一案；換案前先「專案 JSON 匯出」歸檔到「散客-姓名」資料夾，再「新建專案」</li>
+  </ul>
+</section>
+
+<!-- ================================================== -->
+<section id="faq">
+  <h2><span class="dot"></span>五、常見問題<span class="no">05</span></h2>
+
+  <details><summary>PPT 裡的售價／小計是空的？</summary>
+    <div class="a">該款燈的單價沒填。管理燈具庫 → 該款 → 填單價 → 重新匯出。區內任一款沒單價，該區就不顯示小計。</div></details>
+  <details><summary>報價單少了某幾顆燈？</summary>
+    <div class="a">三個常見原因：①點在「排除區」內（預設不列入）②點還是草稿（虛線圈，沒轉正式）③點沒歸區（匯出會被紅色檢核擋下）。</div></details>
+  <details><summary>Excel 打開公式顯示 0？</summary>
+    <div class="a">已設開檔重算，正常不會發生；若遇到按一次 F9（Mac：Cmd+=）強制重算。</div></details>
+  <details><summary>換電腦／瀏覽器資料不見？</summary>
+    <div class="a">自動存檔存在瀏覽器本機。拿最新的專案 .json 用「專案 JSON 匯入」即可完整還原。</div></details>
+  <details><summary>燈帶為什麼報 1 包而不是 8.25m？</summary>
+    <div class="a">燈帶整包販售（10m/包），規則要求進位到銷售單位；實際長度保留在備註供備料。</div></details>
+  <details><summary>達成率顯示「未對應房型」？</summary>
+    <div class="a">區名沒有可辨識的房型關鍵字（客廳／餐廳／廚房／臥／書房／玄關／走廊／衛浴／衣帽…），改名即可。</div></details>
+</section>
+
+<!-- ================================================== -->
+<section id="manual-steps">
+  <h2><span class="dot"></span>六、工具刻意不做的事（人工步驟）<span class="no">06</span></h2>
+  <div class="card warn">
+    <ol style="margin:0">
+      <li><strong>PPT→PDF</strong>：人工用 PowerPoint 另存</li>
+      <li><strong>行銷固定頁</strong>（智能系列推薦頁、QR code、頁尾標語）：人工在 PPT 補</li>
+      <li><strong>價格主檔／自動帶價</strong>：單價一律人工確認後填入，禁止沿用舊案價格</li>
+      <li><strong>燈帶工作底稿</strong>（變壓器配置、裁切焊接計次）：只出實長＋整包數，其餘人工</li>
+      <li><strong>Excel 歷史 sheet</strong>：每版產新檔，歷史由檔案系統保存</li>
+    </ol>
+  </div>
+</section>
+
+<footer>
+  搭配文件：《燈光點位規劃工具-MVP設計.md》（規格）｜《交付說明.md》（假設與偏離）｜README.md（開發者向）<br>
+  燈光點位規劃工具 使用說明手冊 v1.0 · 2026-07
+</footer>
+
+</main>
+</div>
+</body>
+</html>
